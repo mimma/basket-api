@@ -15,3 +15,17 @@ mediapipe==0.10.21
 numpy<2
 opencv-python==4.11.0.86
 ultralytics>=8.3.205,<9
+
+# --- ffmpeg (sistemski paket, NE pip) ---
+# Server poziva izvrsne fajlove `ffmpeg` i `ffprobe` (api/analysis.py):
+#  - ffprobe cita rotaciju iz metapodataka snimka (telefoni snimaju polozeno
+#    + oznaka "rotate"), a ffmpeg snimak fizicki okrece pre analize. OpenCV tu
+#    oznaku ignorise, pa bez njih izlazni video ispada polozen (horizontalan).
+#  - ffmpeg prepakuje rezultat-video u H.264 (bez njega ostaje mp4v).
+# Bez ijednog od njih rotacija se TIHO preskace. pip paketi (`ffmpeg`,
+# `ffmpeg-python`) su samo omotaci bez binarnih fajlova, a `imageio-ffmpeg`
+# nema ffprobe. Instalacija:
+#   Debian/Ubuntu:  sudo apt install ffmpeg
+#   Arch:           sudo pacman -S ffmpeg
+# Provera:          which ffmpeg ffprobe
+# Ako nije u PATH-u, putanja se zadaje kroz FFMPEG_PATH (ffprobe u istom folderu).
