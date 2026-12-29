@@ -96,16 +96,16 @@ ffmpeg -version | head -1
 ls -la models/best.pt
 ```
 
-Ažuriranje biblioteke na serveru (instalira, proveri importe, restartuje systemd
-servis; ako nešto pukne, vraća staru verziju):
+Ažuriranje biblioteke na serveru (instalira i proveri importe; ako nešto pukne, vraća
+staru verziju). Restart API-ja nije potreban: svaka analiza kreće u novom
+procesu, pa nova verzija važi od sledeće analize:
 
 ```bash
 ./update.sh                             # najnoviji main
 ./update.sh e93c408                     # određeni commit/tag, npr. vraćanje na staro
-SERVICE_NAME=moj-servis ./update.sh     # ako se servis ne zove basket-api
 ```
 
-Ručno, bez restarta (npr. u razvoju):
+Ručno, bez provere (npr. u razvoju):
 
 ```bash
 pip install --no-deps --force-reinstall --no-cache-dir \

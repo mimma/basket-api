@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-# Azurira biblioteku suterska-ruka i restartuje API (systemd).
+# Azurira biblioteku suterska-ruka. Restart API-ja nije potreban:
+# svaka analiza krece u novom procesu (api/worker.py) i ucitava novu verziju.
 #
 #   ./update.sh              najnoviji main
 #   ./update.sh e93c408      odredjeni commit, tag ili grana (npr. za vracanje)
 #
-# Ime servisa: SERVICE_NAME=moj-servis ./update.sh (podrazumevano basket-api).
-# Pokretati kao korisnik ciji je venv, ne preko sudo; sudo se trazi samo za restart.
-# Ako nova verzija ne prodje proveru ili se servis ne podigne, vraca se stara.
+# Pokretati kao korisnik ciji je venv, ne preko sudo.
+# Ako nova verzija ne prodje proveru, vraca se stara.
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
 REF="${1:-main}"
-SERVICE_NAME="${SERVICE_NAME:-basket-api}"
 VENV="${VENV:-venv}"
 PYTHON="$VENV/bin/python"
 REPO="git+ssh://git@github.com/mimma/suterska-ruka.git"
@@ -20,8 +19,6 @@ fail() { echo "GRESKA: $*" >&2; exit 1; }
 
 [ "$(id -u)" -ne 0 ] || fail "ne pokretati kao root/sudo (SSH kljuc i venv pripadaju korisniku)"
 [ -x "$PYTHON" ] || fail "nema $PYTHON"
-systemctl cat "$SERVICE_NAME" >/dev/null 2>&1 \
-    || fail "nema systemd servisa '$SERVICE_NAME'; zadaj SERVICE_NAME=ime ./update.sh"
 
 installed_commit() {
     "$PYTHON" - <<'PY'
@@ -42,12 +39,6 @@ install() {
         "suterska-ruka @ $REPO@$1"
 }
 
-restart() {
-    sudo systemctl restart "$SERVICE_NAME" || return 1
-    sleep 5
-    systemctl is-active --quiet "$SERVICE_NAME"
-}
-
 rollback() {
     [ -n "$OLD" ] || fail "$1; stara verzija nije poznata, nema na sta da se vrati"
     echo "$1; vracam staru verziju ${OLD:0:7}" >&2
@@ -60,21 +51,14 @@ echo "Instaliram: $REF"
 if ! install "$REF"; then
     # pip skida pre nego sto brise staru, ali proveri da je stara ostala
     [ "$(installed_commit)" = "$OLD" ] || rollback "Instalacija nije uspela"
-    fail "instalacija nije uspela, API nije restartovan i radi kao pre"
+    fail "instalacija nije uspela, ostala je stara verzija"
 fi
 
-# Isti importi koje API koristi, pre nego sto se dira servis koji radi.
+# Isti importi koje API koristi.
 if ! "$PYTHON" -c "import api.analysis"; then
     rollback "Nova verzija ne radi sa API-jem"
-    fail "azuriranje ponisteno, API nije restartovan"
+    fail "azuriranje ponisteno, ostala je stara verzija"
 fi
 
 NEW="$(installed_commit)"
-echo "Restartujem $SERVICE_NAME"
-if ! restart; then
-    rollback "Servis se nije podigao"
-    restart || fail "servis ne radi ni sa starom verzijom: journalctl -u $SERVICE_NAME -n 50"
-    fail "azuriranje ponisteno, servis radi sa starom verzijom"
-fi
-
-echo "Gotovo: ${OLD:0:7} -> ${NEW:0:7}, $SERVICE_NAME radi"
+echo "Gotovo: ${OLD:0:7} -> ${NEW:0:7}. Vazi od sledece analize."
